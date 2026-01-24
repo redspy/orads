@@ -1,0 +1,242 @@
+
+:root {
+  --primary: #4f46e5;
+  --primary-dark: #4338ca;
+  --bg-color: #f3f4f6;
+  --card-bg: #ffffff;
+  --text-main: #1f2937;
+  --text-sub: #6b7280;
+  --danger: #ef4444;
+  --success: #10b981;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.app-container {
+  width: 100%;
+  max-width: 480px;
+  background: var(--card-bg);
+  min-height: 100vh;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 481px) {
+  .app-container {
+    min-height: 800px;
+    height: 800px;
+    border-radius: 20px;
+  }
+}
+
+/* View Management */
+.view {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  padding: 20px;
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+.view.active {
+  display: flex;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Splash */
+#view-splash {
+  justify-content: center;
+  text-align: center;
+  gap: 40px;
+}
+
+.logo-area h1 {
+  font-size: 3rem;
+  color: var(--primary);
+  margin: 0;
+  letter-spacing: -2px;
+}
+
+.logo-area p {
+  color: var(--text-sub);
+  margin-top: 5px;
+}
+
+.info-text {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-sub);
+  background: #f9fafb;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+.warning {
+  color: #d97706;
+  font-weight: 500;
+  font-size: 0.85rem;
+  margin-top: 10px;
+}
+
+/* Controls */
+.btn-primary {
+  background: var(--primary);
+  color: white;
+  border: none;
+  padding: 16px 32px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.2s;
+  width: 100%;
+}
+
+.btn-primary:hover {
+  background: var(--primary-dark);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+/* Question View */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.btn-back {
+  background: none;
+  border: none;
+  color: var(--text-sub);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 5px;
+}
+
+.progress-bar {
+  flex: 1;
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--primary);
+  width: 10%; /* Dynamic */
+  transition: width 0.3s ease;
+}
+
+.question-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#question-text {
+  font-size: 1.5rem;
+  margin: 0 0 10px 0;
+  font-weight: 700;
+}
+
+.question-desc {
+  color: var(--text-sub);
+  margin-bottom: 30px;
+  font-size: 1rem;
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.option-btn {
+  background: white;
+  border: 2px solid #e5e7eb;
+  padding: 16px 20px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.option-btn:hover {
+  border-color: var(--primary);
+  background: #eef2ff;
+}
+
+/* Result View */
+#view-result {
+  justify-content: center;
+  gap: 30px;
+  text-align: center;
+}
+
+.result-card {
+  background: white;
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e5e7eb;
+}
+
+.score-display {
+  font-size: 3.5rem;
+  font-weight: 800;
+  color: var(--primary);
+  margin: 20px 0;
+}
+
+.risk-display {
+  font-size: 1.1rem;
+  margin-bottom: 30px;
+  padding: 10px;
+  background: #f3f4f6;
+  border-radius: 8px;
+  display: inline-block;
+}
+
+.management-box {
+  text-align: left;
+  background: #fef2f2;
+  border: 1px solid #fee2e2;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+.management-box h4 {
+  margin: 0 0 10px 0;
+  color: #991b1b;
+}
+
+.management-box p {
+  margin: 0;
+  color: #7f1d1d;
+  line-height: 1.5;
+}

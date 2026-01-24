@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>O-RADS Calculator (Korean)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- App Container -->
+  <div class="app-container">
+    
+    <!-- Splash Screen -->
+    <div id="view-splash" class="view active">
+      <div class="logo-area">
+        <h1>O-RADS</h1>
+        <p>Ultrasound Risk Stratification</p>
+      </div>
+      <div class="info-text">
+        <p>본 애플리케이션은 ACR O-RADS 가이드라인을 기반으로 난소/자궁부속기 종양의 위험도를 분류합니다.</p>
+        <p class="warning">※ 의료 전문인을 위한 보조 도구이며, 최종 진단은 전문의의 판단을 따릅니다.</p>
+      </div>
+      <button class="btn-primary" onclick="startApp()">검사 시작</button>
+    </div>
+
+    <!-- Question Screen -->
+    <div id="view-question" class="view">
+      <div class="header">
+        <button class="btn-back" onclick="goBack()">← 이전</button>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+      
+      <div class="question-container">
+        <h2 id="question-text">질문 내용이 여기에 표시됩니다.</h2>
+        <p id="question-desc" class="question-desc"></p>
+        
+        <div id="options-container" class="options-list">
+          <!-- Options will be injected here -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Screen -->
+    <div id="view-result" class="view">
+      <div class="result-card">
+        <h3>평가 결과</h3>
+        <div class="score-display" id="result-score">O-RADS ?</div>
+        <div class="risk-display">
+          <span class="label">악성 위험도:</span>
+          <span class="value" id="result-risk">0%</span>
+        </div>
+        
+        <div class="management-box">
+          <h4>권장 관리 방안</h4>
+          <p id="result-management">내용 없음</p>
+        </div>
+      </div>
+      
+      <button class="btn-primary" onclick="restartApp()">처음으로 돌아가기</button>
+    </div>
+
+  </div>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
