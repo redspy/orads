@@ -4,8 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>가구 배치 시뮬레이터</title>
+<meta name="claude:search" content="A floor-plan tool for arranging furniture in a room seen from above. Drag furniture pieces such as a bed, wardrobe, desks and a dresser across a centimetre grid with 10 cm snapping, rotate them, and right-click to edit sizes, the room and the door. Warns when pieces overlap or block the door swing.">
 <style>
   :root {
+    color-scheme: light;
     --bg: #f4f2ee;
     --panel: #ffffff;
     --ink: #2b2b2b;
@@ -766,12 +768,23 @@
   document.getElementById('btnDel').onclick = () => { if (selectedId != null) remove(selectedId); };
   document.getElementById('chkSnap').onchange = e => { snapOn = e.target.checked; };
   document.getElementById('btnReset').onclick = () => {
-    if (confirm('처음 배치(270×270 방, 기본 가구 5개)로 되돌릴까요?')) {
+    const b = document.getElementById('btnReset');
+    if (b.dataset.armed) {
+      clearTimeout(+b.dataset.armed); delete b.dataset.armed; b.textContent = '초기화';
       state = DEFAULT_STATE(); selectedId = null; closeMenu(); commit();
+    } else {
+      b.textContent = '정말 초기화?';
+      b.dataset.armed = setTimeout(() => { delete b.dataset.armed; b.textContent = '초기화'; }, 3000);
     }
   };
-  document.getElementById('btnExport').onclick = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  document.getElementById('btnExport').onclick = async e => {
+    const json = JSON.stringify(state, null, 2);
+    try {
+      await navigator.clipboard.writeText(json);
+      const b = e.target; b.textContent = '복사됨 ✓';
+      setTimeout(() => (b.textContent = '내보내기'), 1500);
+    } catch (err) {}
+    const blob = new Blob([json], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'furniture-layout.json';
@@ -787,7 +800,7 @@
       const s = JSON.parse(await f.text());
       if (!s.room || !s.door || !Array.isArray(s.items)) throw new Error();
       state = s; selectedId = null; commit();
-    } catch (e) { alert('올바른 배치 파일이 아닙니다.'); }
+    } catch (e) { statusEl.textContent = '⚠ 올바른 배치 파일이 아닙니다.'; }
     fileInput.value = '';
   };
 
