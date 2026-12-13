@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가구 배치 시뮬레이터</title>
+<style>
+  :root {
+    --bg: #f4f2ee;
+    --panel: #ffffff;
+    --ink: #2b2b2b;
+    --muted: #7a7670;
+    --line: #e2ded7;
+    --accent: #2f6fde;
+    --danger: #d64545;
+    --floor: #fbf8f2;
+    --wall: #4a4744;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 17px; margin: 0 12px 0 0; font-weight: 700; }
+  button {
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  button:hover { background: #f3f1ed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(0.95); }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .4; cursor: default; }
+  label.toggle { font-size: 13px; display: flex; align-items: center; gap: 4px; margin-left: 4px; user-select: none; }
+  .spacer { flex: 1; }
+  main { flex: 1; display: flex; min-height: 0; }
+  aside {
+    width: 260px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    padding: 14px;
+    overflow-y: auto;
+    font-size: 13px;
+  }
+  aside h2 { font-size: 13px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .item-list { list-style: none; margin: 0 0 18px; padding: 0; }
+  .item-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .item-list li:hover { background: #f6f4f0; }
+  .item-list li.sel { border-color: var(--accent); background: #eef3fd; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25); flex: none; }
+  .item-list .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-list .dm { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .warn { color: var(--danger); font-size: 12px; }
+  .help { color: var(--muted); line-height: 1.7; font-size: 12px; }
+  .help kbd {
+    background: #f1efea; border: 1px solid var(--line); border-radius: 3px;
+    padding: 0 4px; font-size: 11px; font-family: inherit;
+  }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  #svg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
+  #status {
+    position: absolute; left: 12px; bottom: 10px;
+    font-size: 12px; color: var(--muted);
+    background: rgba(255,255,255,.85); padding: 4px 8px; border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .furn { cursor: grab; }
+  .furn.dragging { cursor: grabbing; }
+
+  /* context popup */
+  .ctx {
+    position: fixed;
+    z-index: 100;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.15);
+    padding: 12px;
+    width: 250px;
+    font-size: 13px;
+  }
+  .ctx.hidden { display: none; }
+  .ctx h3 { margin: 0 0 10px; font-size: 14px; }
+  .ctx .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .ctx .row > span { width: 62px; color: var(--muted); flex: none; }
+  .ctx input[type=text], .ctx input[type=number], .ctx select {
+    flex: 1; min-width: 0; font: inherit; padding: 5px 7px;
+    border: 1px solid var(--line); border-radius: 5px;
+  }
+  .ctx input[type=color] { width: 40px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; }
+  .ctx .unit { color: var(--muted); font-size: 12px; }
+  .ctx .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .ctx .btns button { flex: 1; }
+  .ctx hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+
+  @media (max-width: 700px) {
+    main { flex-direction: column-reverse; }
+    aside { width: auto; height: 38%; border-right: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛋️ 가구 배치 시뮬레이터</h1>
+  <button class="primary" id="btnAdd">+ 가구 추가</button>
+  <button id="btnRotate" disabled>⟳ 회전 (R)</button>
+  <button id="btnDup" disabled>복제</button>
+  <button id="btnDel" class="danger" disabled>삭제</button>
+  <label class="toggle"><input type="checkbox" id="chkSnap" checked> 10cm 스냅</label>
+  <span class="spacer"></span>
+  <button id="btnExport">내보내기</button>
+  <button id="btnImport">불러오기</button>
+  <button id="btnReset">초기화</button>
+  <input type="file" id="fileImport" accept="application/json" hidden>
+</header>
+<main>
+  <aside>
+    <h2>가구 목록</h2>
+    <ul class="item-list" id="itemList"></ul>
+    <h2>사용법</h2>
+    <div class="help">
+      • 드래그: 가구 이동 (10cm 단위 스냅)<br>
+      • 더블클릭 / <kbd>R</kbd>: 90° 회전<br>
+      • <b>우클릭</b>: 치수·이름·색상 수정<br>
+      &nbsp;&nbsp;(가구 / 문 / 방 바닥 각각)<br>
+      • 모바일: 길게 누르면 수정 팝업<br>
+      • 방향키: 10cm 이동 (<kbd>Shift</kbd>: 1cm)<br>
+      • <kbd>Delete</kbd>: 삭제, <kbd>Esc</kbd>: 선택 해제<br>
+      • 빨간 테두리: 겹침 / 문 열림 영역 침범<br>
+      • 굵은 선이 있는 쪽이 가구의 앞면
+    </div>
+  </aside>
+  <div id="stage">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="status"></div>
+  </div>
+</main>
+<div class="ctx hidden" id="ctx"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'furniture-sim-v1';
+  const GRID = 10;
+  const WALL = 12;
+
+  const DEFAULT_STATE = () => ({
+    room: { w: 270, h: 270 },
+    door: { wall: 'top', offset: 0, width: 85, hinge: 'start' },
+    items: [
+      { id: 1, name: '침대',     kind: 'bed',      w: 110, h: 200, x: 160, y: 70,  rot: 0, color: '#a9c1e6' },
+      { id: 2, name: '흰색옷장', kind: 'wardrobe', w: 50,  h: 90,  x: 110, y: 0,   rot: 0, color: '#ffffff' },
+      { id: 3, name: '소을책상', kind: 'desk',     w: 65,  h: 150, x: 0,   y: 120, rot: 0, color: '#e8c9a0' },
+      { id: 4, name: '서랍장',   kind: 'drawer',   w: 45,  h: 63,  x: 200, y: 0,   rot: 0, color: '#c8a27a' },
+      { id: 5, name: '다을책상', kind: 'desk',     w: 75,  h: 120, x: 70,  y: 150, rot: 0, color: '#b9d8b0' },
+    ],
+  });
+
+  let state = load() || DEFAULT_STATE();
+  let selectedId = null;
+  let snapOn = true;
+
+  const svg = document.getElementById('svg');
+  const ctx = document.getElementById('ctx');
+  const statusEl = document.getElementById('status');
+  const listEl = document.getElementById('itemList');
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // ---------- persistence ----------
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (s && s.room && s.door && Array.isArray(s.items)) return s;
+    } catch (e) {}
+    return null;
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  // ---------- geometry ----------
+  const effW = it => (it.rot % 180 === 0 ? it.w : it.h);
+  const effH = it => (it.rot % 180 === 0 ? it.h : it.w);
+  const nextId = () => state.items.reduce((m, it) => Math.max(m, it.id), 0) + 1;
+  const getItem = id => state.items.find(it => it.id === id);
+
+  function snapAxis(p, size, limit) {
+    let v = p;
+    if (snapOn) {
+      // snap either the near edge or the far edge to the grid, whichever is closer
+      const a = Math.round(p / GRID) * GRID;
+      const b = Math.round((p + size) / GRID) * GRID - size;
+      v = Math.abs(a - p) <= Math.abs(b - p) ? a : b;
+    } else {
+      v = Math.round(p);
+    }
+    return clampAxis(v, size, limit);
+  }
+  function clampAxis(v, size, limit) {
+    if (size >= limit) return 0;
+    return Math.min(Math.max(v, 0), limit - size);
+  }
+  function clampItem(it) {
+    it.x = clampAxis(it.x, effW(it), state.room.w);
+    it.y = clampAxis(it.y, effH(it), state.room.h);
+  }
+
+  function rotateItem(it, deg = 90) {
+    const cx = it.x + effW(it) / 2, cy = it.y + effH(it) / 2;
+    it.rot = ((it.rot + deg) % 360 + 360) % 360;
+    it.x = snapAxis(cx - effW(it) / 2, effW(it), state.room.w);
+    it.y = snapAxis(cy - effH(it) / 2, effH(it), state.room.h);
+  }
+
+  // Door geometry: hinge point P, closed end Q, open leaf end L, swing bounding square
+  function doorGeom() {
+    const { w: W, h: H } = state.room;
+    const d = state.door;
+    const along = (d.wall === 'top' || d.wall === 'bottom');
+    const len = along ? W : H;
+    const width = Math.min(d.width, len);
+    const off = Math.min(Math.max(d.offset, 0), len - width);
+    const pt = s => {
+      switch (d.wall) {
+        case 'top': return [s, 0];
+        case 'bottom': return [s, H];
+        case 'left': return [0, s];
+        case 'right': return [W, s];
+      }
+    };
+    const n = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] }[d.wall];
+    const a = pt(off), b = pt(off + width);
+    const P = d.hinge === 'start' ? a : b;
+    const Q = d.hinge === 'start' ? b : a;
+    const L = [P[0] + n[0] * width, P[1] + n[1] * width];
+    const xs = [a[0], b[0], a[0] + n[0] * width, b[0] + n[0] * width];
+    const ys = [a[1], b[1], a[1] + n[1] * width, b[1] + n[1] * width];
+    const sq = { x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) };
+    return { P, Q, L, a, b, width, off, sq, along };
+  }
+
+  function rectHitsDoorSwing(it, g) {
+    // quarter disk = disk(P, r) ∩ square; intersect item rect with square, then distance test
+    const x1 = Math.max(it.x, g.sq.x1), y1 = Math.max(it.y, g.sq.y1);
+    const x2 = Math.min(it.x + effW(it), g.sq.x2), y2 = Math.min(it.y + effH(it), g.sq.y2);
+    if (x1 >= x2 || y1 >= y2) return false;
+    const cx = Math.min(Math.max(g.P[0], x1), x2);
+    const cy = Math.min(Math.max(g.P[1], y1), y2);
+    return Math.hypot(cx - g.P[0], cy - g.P[1]) < g.width - 0.01;
+  }
+
+  function overlaps(a, b) {
+    return a.x < b.x + effW(b) && b.x < a.x + effW(a) && a.y < b.y + effH(b) && b.y < a.y + effH(a);
+  }
+
+  function conflicts() {
+    const g = doorGeom();
+    const res = new Map();
+    state.items.forEach(it => res.set(it.id, []));
+    for (let i = 0; i < state.items.length; i++) {
+      const a = state.items[i];
+      if (rectHitsDoorSwing(a, g)) res.get(a.id).push('문 열림 영역');
+      for (let j = i + 1; j < state.items.length; j++) {
+        const b = state.items[j];
+        if (overlaps(a, b)) {
+          res.get(a.id).push(b.name);
+          res.get(b.id).push(a.name);
+        }
+      }
+    }
+    return res;
+  }
+
+  // ---------- rendering ----------
+  function el(tag, attrs = {}, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function darken(hex, f = 0.55) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return '#555';
+    const n = parseInt(m[1], 16);
+    const r = Math.round(((n >> 16) & 255) * f), g = Math.round(((n >> 8) & 255) * f), b = Math.round((n & 255) * f);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function render() {
+    const { w: W, h: H } = state.room;
+    const M = Math.max(W, H) * 0.14 + 20;
+    const fs = Math.max(W, H) / 34;
+    svg.setAttribute('viewBox', `${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`);
+    svg.replaceChildren();
+
+    // walls + floor
+    el('rect', { x: -WALL, y: -WALL, width: W + 2 * WALL, height: H + 2 * WALL, fill: 'var(--wall)', 'data-role': 'room' }, svg);
+    el('rect', { x: 0, y: 0, width: W, height: H, fill: 'var(--floor)', 'data-role': 'room' }, svg);
+
+    // grid
+    const grid = el('g', { 'pointer-events': 'none' }, svg);
+    for (let x = GRID; x < W; x += GRID)
+      el('line', { x1: x, y1: 0, x2: x, y2: H, stroke: x % 50 === 0 ? '#ddd5c8' : '#eee8de', 'stroke-width': x % 50 === 0 ? 0.6 : 0.35 }, grid);
+    for (let y = GRID; y < H; y += GRID)
+      el('line', { x1: 0, y1: y, x2: W, y2: y, stroke: y % 50 === 0 ? '#ddd5c8' : '#eee8de', 'stroke-width': y % 50 === 0 ? 0.6 : 0.35 }, grid);
+
+    // door
+    const g = doorGeom();
+    const dg = el('g', { 'data-role': 'door', style: 'cursor:context-menu' }, svg);
+    const ox = g.along ? Math.min(g.a[0], g.b[0]) : (state.door.wall === 'left' ? -WALL : W);
+    const oy = g.along ? (state.door.wall === 'top' ? -WALL : H) : Math.min(g.a[1], g.b[1]);
+    el('rect', {
+      x: ox, y: oy,
+      width: g.along ? g.width : WALL, height: g.along ? WALL : g.width,
+      fill: 'var(--floor)',
+    }, dg);
+    const cross = (g.Q[0] - g.P[0]) * (g.L[1] - g.P[1]) - (g.Q[1] - g.P[1]) * (g.L[0] - g.P[0]);
+    const sweep = cross > 0 ? 1 : 0;
+    el('path', {
+      d: `M ${g.P[0]} ${g.P[1]} L ${g.Q[0]} ${g.Q[1]} A ${g.width} ${g.width} 0 0 ${sweep} ${g.L[0]} ${g.L[1]} Z`,
+      fill: 'rgba(47,111,222,0.07)', stroke: 'rgba(47,111,222,0.55)', 'stroke-width': 0.6, 'stroke-dasharray': '3 2',
+    }, dg);
+    el('line', { x1: g.P[0], y1: g.P[1], x2: g.L[0], y2: g.L[1], stroke: '#2f6fde', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, dg);
+    const dl = el('text', {
+      x: (g.P[0] + g.Q[0] + g.L[0]) / 3 + (g.Q[0] - g.P[0]) * 0.1,
+      y: (g.P[1] + g.Q[1] + g.L[1]) / 3 + (g.Q[1] - g.P[1]) * 0.1,
+      'font-size': fs * 0.8, fill: '#2f6fde', 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'pointer-events': 'none',
+    }, dg);
+    dl.textContent = `문 ${g.width}`;
+
+    // room dimension labels
+    const dimStyle = { 'font-size': fs, fill: '#6b665f', 'text-anchor': 'middle', 'pointer-events': 'none' };
+    const tw = el('text', { ...dimStyle, x: W / 2, y: -WALL - fs * 0.6 }, svg);
+    tw.textContent = `${W} cm`;
+    const th = el('text', { ...dimStyle, x: -WALL - fs * 0.6, y: H / 2, transform: `rotate(-90 ${-WALL - fs * 0.6} ${H / 2})` }, svg);
+    th.textContent = `${H} cm`;
+
+    // furniture
+    const conf = conflicts();
+    const order = [...state.items].sort((a, b) => (a.id === selectedId) - (b.id === selectedId));
+    for (const it of order) drawItem(it, fs, conf.get(it.id).length > 0);
+
+    renderList(conf);
+    updateStatus();
+    updateButtons();
+  }
+
+  function drawItem(it, fs, bad) {
+    const ew = effW(it), eh = effH(it);
+    const cx = it.x + ew / 2, cy = it.y + eh / 2;
+    const sel = it.id === selectedId;
+    const g = el('g', { class: 'furn', 'data-id': it.id }, svg);
+    const body = el('g', { transform: `translate(${cx} ${cy}) rotate(${it.rot})` }, g);
+    const w = it.w, h = it.h, x0 = -w / 2, y0 = -h / 2;
+    const edge = darken(it.color);
+
+    el('rect', {
+      x: x0, y: y0, width: w, height: h, rx: 1.5, fill: it.color,
+      stroke: bad ? 'var(--danger)' : (sel ? 'var(--accent)' : edge),
+      'stroke-width': bad || sel ? 1.8 : 0.8,
+      'fill-opacity': 0.92,
+    }, body);
+
+    const deco = { stroke: edge, 'stroke-width': 0.6, fill: 'none', 'pointer-events': 'none' };
+    switch (it.kind) {
+      case 'bed': {
+        const pw = Math.min(w * 0.8, w - 10), ph = Math.min(25, h * 0.15);
+        el('rect', { ...deco, x: -pw / 2, y: y0 + 6, width: pw, height: ph, rx: 4, fill: 'rgba(255,255,255,.7)' }, body);
+        el('line', { ...deco, x1: x0, y1: y0 + h * 0.32, x2: x0 + w, y2: y0 + h * 0.32 }, body);
+        break;
+      }
+      case 'wardrobe':
+        el('line', { ...deco, x1: 0, y1: y0 + 3, x2: 0, y2: y0 + h - 3 }, body);
+        el('line', { ...deco, x1: x0 + w - 2, y1: y0 + 4, x2: x0 + w - 2, y2: y0 + h - 4, 'stroke-width': 1.6 }, body);
+        break;
+      case 'desk':
+        el('line', { ...deco, x1: x0 + 3, y1: y0 + h - 1.5, x2: x0 + w - 3, y2: y0 + h - 1.5, 'stroke-width': 1.6 }, body);
+        break;
+      case 'drawer': {
+        for (let i = 1; i < 4; i++)
+          el('line', { ...deco, x1: x0 + 3, y1: y0 + (h * i) / 4, x2: x0 + w - 3, y2: y0 + (h * i) / 4 }, body);
+        el('line', { ...deco, x1: x0 + 3, y1: y0 + h - 1.5, x2: x0 + w - 3, y2: y0 + h - 1.5, 'stroke-width': 1.6 }, body);
+        break;
+      }
+      default:
+        el('line', { ...deco, x1: x0 + 3, y1: y0 + h - 1.5, x2: x0 + w - 3, y2: y0 + h - 1.5, 'stroke-width': 1.6 }, body);
+    }
+
+    // labels (always upright)
+    const lfs = Math.min(fs, ew / 4.2, eh / 2.4);
+    const t1 = el('text', {
+      x: cx, y: cy - lfs * 0.15, 'font-size': lfs, 'font-weight': 600, fill: '#2b2b2b',
+      'text-anchor': 'middle', 'pointer-events': 'none',
+    }, g);
+    t1.textContent = it.name;
+    const t2 = el('text', {
+      x: cx, y: cy + lfs * 0.95, 'font-size': lfs * 0.78, fill: '#5b5750',
+      'text-anchor': 'middle', 'pointer-events': 'none',
+    }, g);
+    t2.textContent = `${ew}×${eh}`;
+  }
+
+  function renderList(conf) {
+    listEl.replaceChildren();
+    for (const it of state.items) {
+      const li = document.createElement('li');
+      if (it.id === selectedId) li.className = 'sel';
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = it.color;
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = it.name;
+      const c = conf.get(it.id);
+      if (c.length) {
+        const w = document.createElement('div');
+        w.className = 'warn';
+        w.textContent = '⚠ ' + [...new Set(c)].join(', ');
+        nm.appendChild(w);
+      }
+      const dm = document.createElement('span');
+      dm.className = 'dm';
+      dm.textContent = `${it.w}×${it.h}${it.rot ? ' ↻' + it.rot + '°' : ''}`;
+      li.append(sw, nm, dm);
+      li.onclick = () => { selectedId = it.id; render(); };
+      li.oncontextmenu = e => { e.preventDefault(); selectedId = it.id; render(); openItemMenu(it, e.clientX, e.clientY); };
+      listEl.appendChild(li);
+    }
+  }
+
+  function updateStatus() {
+    const it = getItem(selectedId);
+    const r = state.room;
+    if (it) {
+      const right = r.w - it.x - effW(it), bottom = r.h - it.y - effH(it);
+      statusEl.textContent = `${it.name}  위치 (${it.x}, ${it.y})  ·  벽까지  좌 ${it.x} / 우 ${right} / 상 ${it.y} / 하 ${bottom} cm`;
+    } else {
+      const area = state.items.reduce((s, i) => s + i.w * i.h, 0);
+      statusEl.textContent = `방 ${r.w}×${r.h} cm  ·  가구 점유율 ${((area / (r.w * r.h)) * 100).toFixed(1)}%`;
+    }
+  }
+
+  function updateButtons() {
+    const has = !!getItem(selectedId);
+    ['btnRotate', 'btnDup', 'btnDel'].forEach(id => (document.getElementById(id).disabled = !has));
+  }
+
+  function commit() { save(); render(); }
+
+  // ---------- pointer interaction ----------
+  function svgPoint(e) {
+    const p = svg.createSVGPoint();
+    p.x = e.clientX; p.y = e.clientY;
+    const r = p.matrixTransform(svg.getScreenCTM().inverse());
+    return { x: r.x, y: r.y };
+  }
+
+  let drag = null;
+  let longPress = null;
+
+  svg.addEventListener('pointerdown', e => {
+    closeMenu();
+    const furn = e.target.closest('.furn');
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      const cx = e.clientX, cy = e.clientY, target = e.target;
+      longPress = { timer: setTimeout(() => { drag = null; longPress = null; openMenuFor(target, cx, cy); }, 550), x: cx, y: cy };
+    }
+    if (e.button !== 0) return;
+    if (!furn) { selectedId = null; render(); return; }
+    const it = getItem(+furn.dataset.id);
+    selectedId = it.id;
+    const p = svgPoint(e);
+    drag = { id: it.id, dx: p.x - it.x, dy: p.y - it.y, moved: false, startX: it.x, startY: it.y };
+    svg.setPointerCapture(e.pointerId);
+    render();
+  });
+
+  svg.addEventListener('pointermove', e => {
+    if (longPress && Math.hypot(e.clientX - longPress.x, e.clientY - longPress.y) > 8) {
+      clearTimeout(longPress.timer); longPress = null;
+    }
+    if (!drag) return;
+    const it = getItem(drag.id);
+    if (!it) return;
+    const p = svgPoint(e);
+    const nx = snapAxis(p.x - drag.dx, effW(it), state.room.w);
+    const ny = snapAxis(p.y - drag.dy, effH(it), state.room.h);
+    if (nx !== it.x || ny !== it.y) {
+      it.x = nx; it.y = ny; drag.moved = true;
+      render();
+      const g = svg.querySelector(`.furn[data-id="${it.id}"]`);
+      if (g) g.classList.add('dragging');
+    }
+  });
+
+  function endDrag() {
+    if (longPress) { clearTimeout(longPress.timer); longPress = null; }
+    if (drag) { if (drag.moved) save(); drag = null; render(); }
+  }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  svg.addEventListener('dblclick', e => {
+    const furn = e.target.closest('.furn');
+    if (!furn) return;
+    rotateItem(getItem(+furn.dataset.id));
+    commit();
+  });
+
+  svg.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    openMenuFor(e.target, e.clientX, e.clientY, e);
+  });
+
+  function openMenuFor(target, cx, cy, e) {
+    const furn = target.closest('.furn');
+    if (furn) {
+      const it = getItem(+furn.dataset.id);
+      selectedId = it.id; render();
+      openItemMenu(it, cx, cy);
+    } else if (target.closest('[data-role="door"]')) {
+      openDoorMenu(cx, cy);
+    } else {
+      const p = svgPoint({ clientX: cx, clientY: cy });
+      openRoomMenu(cx, cy, p);
+    }
+  }
+
+  // ---------- popup menus ----------
+  function closeMenu() { ctx.classList.add('hidden'); ctx.replaceChildren(); }
+
+  function showMenu(cx, cy) {
+    ctx.classList.remove('hidden');
+    const r = ctx.getBoundingClientRect();
+    const x = Math.min(cx, window.innerWidth - r.width - 8);
+    const y = Math.min(cy, window.innerHeight - r.height - 8);
+    ctx.style.left = Math.max(8, x) + 'px';
+    ctx.style.top = Math.max(8, y) + 'px';
+    const first = ctx.querySelector('input,select');
+    if (first) first.focus();
+  }
+
+  function h(tag, props = {}, ...kids) {
+    const e = document.createElement(tag);
+    Object.assign(e, props);
+    for (const k of kids) e.append(k);
+    return e;
+  }
+  function row(label, input, unit) {
+    return h('div', { className: 'row' }, h('span', { textContent: label }), input, ...(unit ? [h('span', { className: 'unit', textContent: unit })] : []));
+  }
+  function num(value, min = 1, max = 2000) {
+    return h('input', { type: 'number', value, min, max, step: 1 });
+  }
+  function readNum(input, fallback, min = 1) {
+    const v = Math.round(parseFloat(input.value));
+    return Number.isFinite(v) && v >= min ? v : fallback;
+  }
+  function select(options, value) {
+    const s = h('select');
+    for (const [v, t] of options) s.append(h('option', { value: v, textContent: t, selected: v === String(value) }));
+    return s;
+  }
+
+  const KINDS = [['bed', '침대'], ['wardrobe', '옷장'], ['desk', '책상'], ['drawer', '서랍장'], ['generic', '기타']];
+
+  function openItemMenu(it, cx, cy) {
+    ctx.replaceChildren();
+    const name = h('input', { type: 'text', value: it.name });
+    const w = num(it.w), d = num(it.h);
+    const color = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(it.color) ? it.color : '#cccccc' });
+    const kind = select(KINDS, it.kind || 'generic');
+    const rot = select([['0', '0°'], ['90', '90°'], ['180', '180°'], ['270', '270°']], it.rot);
+    const x = num(it.x, 0), y = num(it.y, 0);
+
+    const apply = () => {
+      it.name = name.value.trim() || it.name;
+      it.w = readNum(w, it.w);
+      it.h = readNum(d, it.h);
+      it.color = color.value;
+      it.kind = kind.value;
+      const newRot = +rot.value;
+      if (newRot !== it.rot) rotateItem(it, newRot - it.rot);
+      it.x = readNum(x, it.x, 0);
+      it.y = readNum(y, it.y, 0);
+      clampItem(it);
+      x.value = it.x; y.value = it.y;
+      commit();
+    };
+    [name, w, d, color, kind, rot, x, y].forEach(i => i.addEventListener('change', apply));
+    color.addEventListener('input', apply);
+
+    ctx.append(
+      h('h3', { textContent: '가구 수정' }),
+      row('이름', name),
+      row('가로', w, 'cm'),
+      row('세로', d, 'cm'),
+      row('종류', kind),
+      row('색상', color),
+      row('회전', rot),
+      row('X 위치', x, 'cm'),
+      row('Y 위치', y, 'cm'),
+      h('div', { className: 'btns' },
+        h('button', { textContent: '⟳ 90°', onclick: () => { rotateItem(it); commit(); openItemMenu(it, parseFloat(ctx.style.left), parseFloat(ctx.style.top)); } }),
+        h('button', { textContent: '복제', onclick: () => { duplicate(it); closeMenu(); } }),
+        h('button', { textContent: '삭제', className: 'danger', onclick: () => { remove(it.id); closeMenu(); } }),
+      ),
+      h('div', { className: 'btns' }, h('button', { className: 'primary', textContent: '확인', onclick: () => { apply(); closeMenu(); } })),
+    );
+    showMenu(cx, cy);
+  }
+
+  function openDoorMenu(cx, cy) {
+    ctx.replaceChildren();
+    const d = state.door;
+    const wall = select([['top', '위쪽 벽'], ['bottom', '아래쪽 벽'], ['left', '왼쪽 벽'], ['right', '오른쪽 벽']], d.wall);
+    const width = num(d.width);
+    const offset = num(d.offset, 0);
+    const hinge = select([['start', '모서리 쪽 (좌/상)'], ['end', '반대쪽 (우/하)']], d.hinge);
+    const apply = () => {
+      d.wall = wall.value;
+      d.width = readNum(width, d.width);
+      d.offset = readNum(offset, d.offset, 0);
+      d.hinge = hinge.value;
+      const g = doorGeom();
+      d.width = g.width; d.offset = g.off;
+      width.value = d.width; offset.value = d.offset;
+      commit();
+    };
+    [wall, width, offset, hinge].forEach(i => i.addEventListener('change', apply));
+    ctx.append(
+      h('h3', { textContent: '문 수정' }),
+      row('위치 벽', wall),
+      row('문 폭', width, 'cm'),
+      row('모서리부터', offset, 'cm'),
+      row('경첩', hinge),
+      h('div', { className: 'btns' }, h('button', { className: 'primary', textContent: '확인', onclick: () => { apply(); closeMenu(); } })),
+    );
+    showMenu(cx, cy);
+  }
+
+  function openRoomMenu(cx, cy, p) {
+    ctx.replaceChildren();
+    const rw = num(state.room.w, 50), rh = num(state.room.h, 50);
+    const apply = () => {
+      state.room.w = readNum(rw, state.room.w, 50);
+      state.room.h = readNum(rh, state.room.h, 50);
+      state.items.forEach(clampItem);
+      const g = doorGeom();
+      state.door.width = g.width; state.door.offset = g.off;
+      commit();
+    };
+    [rw, rh].forEach(i => i.addEventListener('change', apply));
+    const inRoom = p && p.x >= 0 && p.y >= 0 && p.x <= state.room.w && p.y <= state.room.h;
+    ctx.append(
+      h('h3', { textContent: '방 크기' }),
+      row('가로', rw, 'cm'),
+      row('세로', rh, 'cm'),
+      h('div', { className: 'btns' }, h('button', { className: 'primary', textContent: '확인', onclick: () => { apply(); closeMenu(); } })),
+      h('hr'),
+      h('div', { className: 'btns' },
+        h('button', { textContent: '+ 여기에 가구 추가', onclick: () => openAddMenu(cx, cy, inRoom ? p : null) }),
+      ),
+    );
+    showMenu(cx, cy);
+  }
+
+  const PALETTE = ['#f2b880', '#9fd0c7', '#d7b5e8', '#f4d35e', '#a0c4ff', '#ffadad', '#caffbf', '#bdb2ff'];
+
+  function openAddMenu(cx, cy, at) {
+    ctx.replaceChildren();
+    const name = h('input', { type: 'text', value: '새 가구' });
+    const w = num(60), d = num(40);
+    const kind = select(KINDS, 'generic');
+    const color = h('input', { type: 'color', value: PALETTE[state.items.length % PALETTE.length] });
+    const add = () => {
+      const it = {
+        id: nextId(),
+        name: name.value.trim() || '새 가구',
+        kind: kind.value,
+        w: readNum(w, 60), h: readNum(d, 40),
+        rot: 0, color: color.value, x: 0, y: 0,
+      };
+      const px = at ? at.x - it.w / 2 : (state.room.w - it.w) / 2;
+      const py = at ? at.y - it.h / 2 : (state.room.h - it.h) / 2;
+      it.x = snapAxis(px, it.w, state.room.w);
+      it.y = snapAxis(py, it.h, state.room.h);
+      state.items.push(it);
+      selectedId = it.id;
+      closeMenu();
+      commit();
+    };
+    ctx.append(
+      h('h3', { textContent: '가구 추가' }),
+      row('이름', name),
+      row('가로', w, 'cm'),
+      row('세로', d, 'cm'),
+      row('종류', kind),
+      row('색상', color),
+      h('div', { className: 'btns' },
+        h('button', { textContent: '취소', onclick: closeMenu }),
+        h('button', { className: 'primary', textContent: '추가', onclick: add }),
+      ),
+    );
+    ctx.addEventListener('keydown', function onKey(e) {
+      if (e.key === 'Enter') { e.preventDefault(); ctx.removeEventListener('keydown', onKey); add(); }
+    });
+    showMenu(cx, cy);
+    name.select();
+  }
+
+  // close popup on outside click / Esc; Enter confirms
+  document.addEventListener('pointerdown', e => {
+    if (!ctx.classList.contains('hidden') && !ctx.contains(e.target) && !svg.contains(e.target)) closeMenu();
+  });
+  ctx.addEventListener('contextmenu', e => e.stopPropagation());
+
+  // ---------- actions ----------
+  function duplicate(it) {
+    const c = { ...it, id: nextId(), name: it.name + ' 복사' };
+    c.x = snapAxis(it.x + 20, effW(c), state.room.w);
+    c.y = snapAxis(it.y + 20, effH(c), state.room.h);
+    state.items.push(c);
+    selectedId = c.id;
+    commit();
+  }
+  function remove(id) {
+    state.items = state.items.filter(i => i.id !== id);
+    if (selectedId === id) selectedId = null;
+    commit();
+  }
+
+  document.getElementById('btnAdd').onclick = e => {
+    const r = e.target.getBoundingClientRect();
+    openAddMenu(r.left, r.bottom + 6, null);
+  };
+  document.getElementById('btnRotate').onclick = () => { const it = getItem(selectedId); if (it) { rotateItem(it); commit(); } };
+  document.getElementById('btnDup').onclick = () => { const it = getItem(selectedId); if (it) duplicate(it); };
+  document.getElementById('btnDel').onclick = () => { if (selectedId != null) remove(selectedId); };
+  document.getElementById('chkSnap').onchange = e => { snapOn = e.target.checked; };
+  document.getElementById('btnReset').onclick = () => {
+    if (confirm('처음 배치(270×270 방, 기본 가구 5개)로 되돌릴까요?')) {
+      state = DEFAULT_STATE(); selectedId = null; closeMenu(); commit();
+    }
+  };
+  document.getElementById('btnExport').onclick = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'furniture-layout.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const fileInput = document.getElementById('fileImport');
+  document.getElementById('btnImport').onclick = () => fileInput.click();
+  fileInput.onchange = async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    try {
+      const s = JSON.parse(await f.text());
+      if (!s.room || !s.door || !Array.isArray(s.items)) throw new Error();
+      state = s; selectedId = null; commit();
+    } catch (e) { alert('올바른 배치 파일이 아닙니다.'); }
+    fileInput.value = '';
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeMenu(); selectedId = null; render(); return; }
+    if (e.target.closest('input,select,textarea')) return;
+    const it = getItem(selectedId);
+    if (!it) return;
+    const step = e.shiftKey ? 1 : GRID;
+    let moved = true;
+    switch (e.key) {
+      case 'r': case 'R': rotateItem(it, e.shiftKey ? -90 : 90); break;
+      case 'Delete': case 'Backspace': remove(it.id); return;
+      case 'ArrowLeft': it.x -= step; break;
+      case 'ArrowRight': it.x += step; break;
+      case 'ArrowUp': it.y -= step; break;
+      case 'ArrowDown': it.y += step; break;
+      default: moved = false;
+    }
+    if (moved) { e.preventDefault(); clampItem(it); commit(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
