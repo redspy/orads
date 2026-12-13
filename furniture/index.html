@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>가구 배치 시뮬레이터</title>
-<meta name="claude:search" content="A floor-plan tool for arranging furniture in a room seen from above. Drag furniture pieces such as a bed, wardrobe, desks and a dresser across a centimetre grid with 10 cm snapping, rotate them, and right-click to edit sizes, the room and the door. Pieces can be parked in a staging area outside the room. A hatched built-in closet sits on the top wall. Warns when pieces overlap or block a door swing.">
+<meta name="claude:search" content="A floor-plan tool for arranging furniture in a room seen from above. Drag furniture pieces such as a bed, wardrobe, desks and a dresser across a centimetre grid with 10 cm snapping, rotate them, and right-click to edit sizes, the room and the door. Pieces can be parked in a staging area outside the room. A built-in closet recessed behind the top wall shows only its doors and their swing. Warns when pieces overlap or block a door swing.">
 <style>
   :root {
     color-scheme: light;
@@ -156,8 +156,8 @@
       • 모바일: 길게 누르면 수정 팝업<br>
       • 방향키: 10cm 이동 (<kbd>Shift</kbd>: 1cm)<br>
       • <kbd>Delete</kbd>: 삭제, <kbd>Esc</kbd>: 선택 해제<br>
-      • 빗금: 붙박이장 (우클릭으로 수정)<br>
-      • 주황 점선: 붙박이장 문 열림 영역<br>
+      • 벽 속 빗금: 붙박이장 (수납은 벽 뒤)<br>
+      • 주황 점선: 붙박이장 문 열림 영역 (우클릭으로 수정)<br>
       • 빨간 테두리: 겹침 / 문 열림 영역 침범<br>
       • 굵은 선이 있는 쪽이 가구의 앞면
     </div>
@@ -187,9 +187,10 @@
       { id: 5, name: '다을책상', kind: 'desk',     w: 75,  h: 120, x: 70,  y: 110, rot: 90, color: '#b9d8b0' },
     ],
   });
-  // 상단 벽 붙박이장: 문 끝(85)부터 우측 벽에서 60cm 떨어진 지점까지
+  // 상단 벽 붙박이장: 문 끝(85)부터 우측 벽에서 60cm 떨어진 지점까지.
+  // 수납 공간은 벽 뒤에 있으므로 방 안에는 문(과 열림 영역)만 표시한다.
   function DEFAULT_BUILTIN() {
-    return { left: 85, rightGap: 60, depth: 60, doors: 3, type: 'hinged' };
+    return { left: 85, rightGap: 60, doors: 3, type: 'hinged' };
   }
 
   let state = load() || DEFAULT_STATE();
@@ -327,7 +328,7 @@
     const W = state.room.w;
     const x1 = Math.min(Math.max(b.left, 0), W - 10);
     const x2 = Math.max(x1 + 10, Math.min(W, W - b.rightGap));
-    const depth = Math.min(b.depth, state.room.h - 10);
+    const depth = 0; // doors sit on the wall line
     const n = Math.max(1, Math.round(b.doors));
     const lw = (x2 - x1) / n;
     const leaves = [];
@@ -352,8 +353,7 @@
       if (placement(a) === 'edge') res.get(a.id).push('벽에 걸침');
       if (rectHitsDoorSwing(a, g)) res.get(a.id).push('문 열림 영역');
       if (bg) {
-        if (overlaps(a, { x: bg.x1, y: 0, w: bg.w, h: bg.depth, rot: 0 })) res.get(a.id).push('붙박이장');
-        else if (bg.hinged && bg.leaves.some(l => rectHitsDoorSwing(a, l))) res.get(a.id).push('붙박이장 문 열림');
+        if (bg.hinged && bg.leaves.some(l => rectHitsDoorSwing(a, l))) res.get(a.id).push('붙박이장 문 열림');
       }
       for (let j = i + 1; j < state.items.length; j++) {
         const b = state.items[j];
@@ -458,10 +458,11 @@
       const pat = el('pattern', { id: 'hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
       el('rect', { width: 6, height: 6, fill: '#ece6db' }, pat);
       el('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: '#cfc5b4', 'stroke-width': 1.4 }, pat);
-      el('rect', { x: bg.x1, y: 0, width: bg.w, height: bg.depth, fill: 'url(#hatch)', stroke: '#6d665c', 'stroke-width': 1 }, bgG);
+      // recess in the wall (storage is behind the wall)
+      el('rect', { x: bg.x1, y: -WALL, width: bg.w, height: WALL, fill: 'url(#hatch)', stroke: '#6d665c', 'stroke-width': 0.6 }, bgG);
       const sw = { fill: 'rgba(224,122,32,0.08)', stroke: 'rgba(204,102,16,0.7)', 'stroke-width': 0.6, 'stroke-dasharray': '3 2' };
       bg.leaves.forEach((l, i) => {
-        if (i > 0) el('line', { x1: l.sq.x1, y1: 0, x2: l.sq.x1, y2: bg.depth, stroke: '#9c9386', 'stroke-width': 0.5 }, bgG);
+        if (i > 0) el('line', { x1: l.sq.x1, y1: -WALL, x2: l.sq.x1, y2: 0, stroke: '#9c9386', 'stroke-width': 0.5 }, bgG);
         if (bg.hinged) {
           const cr = (l.Q[0] - l.P[0]) * (l.L[1] - l.P[1]) - (l.Q[1] - l.P[1]) * (l.L[0] - l.P[0]);
           el('path', { ...sw, d: `M ${l.P[0]} ${l.P[1]} L ${l.Q[0]} ${l.Q[1]} A ${l.width} ${l.width} 0 0 ${cr > 0 ? 1 : 0} ${l.L[0]} ${l.L[1]} Z` }, bgG);
@@ -469,12 +470,12 @@
         }
       });
       if (!bg.hinged) {
-        el('line', { x1: bg.x1 + 2, y1: bg.depth - 3, x2: bg.x2 - 2, y2: bg.depth - 3, stroke: '#cc6610', 'stroke-width': 1.2, 'stroke-dasharray': '6 3' }, bgG);
+        el('line', { x1: bg.x1 + 1, y1: -2.5, x2: bg.x1 + bg.w / 2 + 3, y2: -2.5, stroke: '#cc6610', 'stroke-width': 1.4 }, bgG);
+        el('line', { x1: bg.x1 + bg.w / 2 - 3, y1: -5.5, x2: bg.x2 - 1, y2: -5.5, stroke: '#cc6610', 'stroke-width': 1.4 }, bgG);
       }
-      const bt = el('text', { x: bg.x1 + bg.w / 2, y: bg.depth / 2 - fs * 0.1, 'font-size': fs * 0.85, 'font-weight': 600, fill: '#4d473f', 'text-anchor': 'middle', 'pointer-events': 'none' }, bgG);
-      bt.textContent = '붙박이장';
-      const bd = el('text', { x: bg.x1 + bg.w / 2, y: bg.depth / 2 + fs * 0.85, 'font-size': fs * 0.68, fill: '#6d665c', 'text-anchor': 'middle', 'pointer-events': 'none' }, bgG);
-      bd.textContent = `${Math.round(bg.w)}×${bg.depth} · ${bg.hinged ? '여닫이' : '미닫이'} ${bg.leaves.length}짝`;
+      const ly = bg.hinged ? Math.min(bg.leaves[0].width * 0.45, fs * 2.4) : fs * 1.1;
+      const bt = el('text', { x: bg.x1 + bg.w / 2, y: ly, 'font-size': fs * 0.75, 'font-weight': 600, fill: '#a3530c', 'text-anchor': 'middle', 'pointer-events': 'none' }, bgG);
+      bt.textContent = `붙박이장 문 · ${bg.hinged ? '여닫이' : '미닫이'} ${bg.leaves.length}짝`;
     }
     const th = el('text', { ...dimStyle, x: -WALL - fs * 0.6, y: H / 2, transform: `rotate(-90 ${-WALL - fs * 0.6} ${H / 2})` }, svg);
     th.textContent = `${H} cm`;
@@ -792,22 +793,20 @@
   function openBuiltinMenu(cx, cy) {
     ctx.replaceChildren();
     const b = state.builtin;
-    const left = num(b.left, 0), gap = num(b.rightGap, 0), depth = num(b.depth), doors = num(b.doors, 1, 10);
+    const left = num(b.left, 0), gap = num(b.rightGap, 0), doors = num(b.doors, 1, 10);
     const type = select([['hinged', '여닫이 (문 열림 표시)'], ['sliding', '미닫이']], b.type);
     const apply = () => {
       b.left = readNum(left, b.left, 0);
       b.rightGap = readNum(gap, b.rightGap, 0);
-      b.depth = readNum(depth, b.depth);
       b.doors = Math.min(10, readNum(doors, b.doors));
       b.type = type.value;
       commit();
     };
-    [left, gap, depth, doors, type].forEach(i => i.addEventListener('change', apply));
+    [left, gap, doors, type].forEach(i => i.addEventListener('change', apply));
     ctx.append(
       h('h3', { textContent: '붙박이장 (상단 벽)' }),
       row('왼쪽 시작', left, 'cm'),
       row('우측 벽까지', gap, 'cm'),
-      row('깊이', depth, 'cm'),
       row('문 방식', type),
       row('문 개수', doors, '짝'),
       h('div', { className: 'btns' },
